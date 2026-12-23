@@ -5,6 +5,14 @@ import { join, resolve } from 'path'
 import { getCoursesRootPath } from '@/lib/scanner'
 import { convertSrtToVtt } from '@/lib/subtitles'
 
+function dispositionHeader(disposition: string, filename: string): string {
+  const fallback = filename.replace(/[^\x20-\x7E]|["\\]/g, '_')
+  const encoded = encodeURIComponent(filename).replace(/[!'()*]/g, (c) =>
+    `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  )
+  return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encoded}`
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
@@ -91,7 +99,7 @@ export async function GET(
           'Content-Length': Buffer.byteLength(vttContent, 'utf8').toString(),
           'Content-Type': 'text/vtt; charset=utf-8',
           'Cache-Control': 'no-cache',
-          'Content-Disposition': `inline; filename="${actualPath.split('/').pop()?.replace(/\.srt$/i, '.vtt')}"`,
+          'Content-Disposition': dispositionHeader('inline', (actualPath.split('/').pop() || 'subtitle.srt').replace(/\.srt$/i, '.vtt')),
           'X-Content-Type-Options': 'nosniff',
         },
       })
@@ -126,7 +134,7 @@ export async function GET(
           'Content-Length': chunkSize.toString(),
           'Content-Type': contentType,
           'Cache-Control': 'public, max-age=31536000, immutable',
-          'Content-Disposition': `${contentDisposition}; filename="${actualPath.split('/').pop()}"`,
+          'Content-Disposition': dispositionHeader(contentDisposition, actualPath.split('/').pop() || 'file'),
           'X-Content-Type-Options': 'nosniff',
         },
       })
@@ -147,7 +155,7 @@ export async function GET(
         'Content-Type': contentType,
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'public, max-age=31536000, immutable',
-        'Content-Disposition': `${contentDisposition}; filename="${actualPath.split('/').pop()}"`,
+        'Content-Disposition': dispositionHeader(contentDisposition, actualPath.split('/').pop() || 'file'),
         'X-Content-Type-Options': 'nosniff',
       },
     })
